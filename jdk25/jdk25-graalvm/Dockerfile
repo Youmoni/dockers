@@ -1,24 +1,29 @@
 # Vendored from https://github.com/SoftInstigate/graalvm-docker (Apache-2.0), modified by Youmoni:
-# GraalVM version args and labels. Their published images lag GraalVM releases.
+# GraalVM version and checksum args, the checksum check, labels. Their published images lag GraalVM releases.
 # Distroless GraalVM Docker Image
 # No shell, no package manager, no login capability
 # Multi-arch: linux/amd64, linux/arm64
 # Maximum security - only runtime dependencies
 # Expected size: ~285MB
 
+# Global, so the final stage's labels see it too
+ARG GRAALVM_VERSION=25.6.5.1
+
 FROM debian:trixie-slim AS downloader
 
-ARG GRAALVM_VERSION=25.6.5.1
 ARG GRAALVM_RELEASE_TAG=graal-25.6.5.1
 ARG GRAALVM_ARCHIVE_VERSION=25i6-25.0.5.1
+# SHA-256 of each archive, from the .sha256 files next to them in the release: bump with the version.
+ARG GRAALVM_SHA256_AMD64=d792848db26f1602f0a5cf2cd9279d9a652d32ab450d891ce616c9ca67e359d0
+ARG GRAALVM_SHA256_ARM64=d8e6edf0009bb5d70c6a670eb030d36aa804795427306434c0f7f63c01435307
 ARG TARGETARCH
 
 WORKDIR /tmp
 
-# Map Docker's TARGETARCH to GraalVM's architecture naming
+# Map Docker's TARGETARCH to GraalVM's architecture naming and the archive's checksum
 RUN case "${TARGETARCH}" in \
-      amd64) echo "linux-x64" > /tmp/graalvm_arch ;; \
-      arm64) echo "linux-aarch64" > /tmp/graalvm_arch ;; \
+      amd64) echo "linux-x64 ${GRAALVM_SHA256_AMD64}" > /tmp/graalvm_arch ;; \
+      arm64) echo "linux-aarch64 ${GRAALVM_SHA256_ARM64}" > /tmp/graalvm_arch ;; \
       *) echo "Unsupported architecture: ${TARGETARCH}" && exit 1 ;; \
     esac
 
@@ -28,10 +33,11 @@ RUN apt-get update \
     curl \
   && rm -rf /var/lib/apt/lists/*
 
-# Download and extract GraalVM directly
-RUN GRAALVM_ARCH=$(cat /tmp/graalvm_arch) \
+# Download GraalVM, verify it against the pinned checksum, extract it
+RUN read GRAALVM_ARCH GRAALVM_SHA256 < /tmp/graalvm_arch \
   && curl -fsSL "https://github.com/graalvm/graalvm-ce-builds/releases/download/${GRAALVM_RELEASE_TAG}/graalvm-community-jdk-${GRAALVM_ARCHIVE_VERSION}_${GRAALVM_ARCH}_bin.tar.gz" \
     -o graalvm.tar.gz \
+  && echo "${GRAALVM_SHA256}  graalvm.tar.gz" | sha256sum -c - \
   && mkdir -p /opt/graalvm \
   && tar -xzf graalvm.tar.gz -C /opt/graalvm --strip-components=1 \
   && rm graalvm.tar.gz
@@ -60,10 +66,9 @@ RUN cd /opt/graalvm \
     libsplashscreen.so \
     libnative-image*.so \
     ct.sym \
-    2>/dev/null || true \
   && cd /opt/graalvm \
   && find . -name "*.diz" -delete \
-  && find . -name "*.debuginfo" -delete 2>/dev/null || true
+  && find . -name "*.debuginfo" -delete
 
 # Build minimal runtime deps layer
 FROM debian:trixie-slim AS runtime-deps
@@ -89,6 +94,9 @@ FROM gcr.io/distroless/base-debian13:nonroot
 
 LABEL maintainer="https://www.youmoni.com"
 LABEL description="Distroless GraalVM image with no shell - maximum security"
+ARG GRAALVM_VERSION
+LABEL org.opencontainers.image.version="${GRAALVM_VERSION}"
+LABEL org.opencontainers.image.source="https://github.com/Youmoni/dockers"
 
 # Copy required runtime libraries
 COPY --from=runtime-deps /staging/lib/* /lib/

@@ -1,4 +1,6 @@
-FROM youmoni/jdk25-graalvm:3.1.0-shell
+# The shell image of the same release; build.sh passes its version.
+ARG BASE_VERSION=3.1.0
+FROM youmoni/jdk25-graalvm:${BASE_VERSION}-shell
 LABEL maintainer="https://www.youmoni.com"
 ARG BASE_DEBIAN_DISTRO="trixie"
 RUN apt-get update && apt-get install -y --no-install-recommends \
