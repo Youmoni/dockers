@@ -17,13 +17,13 @@ permissions:
   contents: read
 
 jobs:
-  build-and-scan:
+  graalvm-current:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.0.2
 
       - name: Fail when a newer GraalVM CE release exists
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -37,6 +37,11 @@ jobs:
             echo "::error::GraalVM CE $latest is out; bump the version, release tag, archive version and both checksums in the three jdk25 Dockerfiles"
             exit 1
           fi
+
+  build-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.2
 
       - name: Build the images
         run: |
