@@ -7,7 +7,7 @@
 # Global, so the final stage's labels see it too
 ARG GRAALVM_VERSION=25.6.5.1
 
-FROM debian:trixie-slim AS downloader
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS downloader
 
 ARG GRAALVM_RELEASE_TAG=graal-25.6.5.1
 ARG GRAALVM_ARCHIVE_VERSION=25i6-25.0.5.1
@@ -66,7 +66,7 @@ RUN cd /opt/graalvm \
     ct.sym
 
 # Final stage
-FROM debian:trixie-slim
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 LABEL maintainer="https://www.youmoni.com"
 LABEL description="GraalVM image with shell for debugging"
@@ -77,8 +77,9 @@ LABEL org.opencontainers.image.source="https://github.com/Youmoni/dockers"
 # Copy only the JVM from builder
 COPY --from=downloader /opt/graalvm /opt/graalvm
 
-# Install minimal runtime dependencies
+# Install minimal runtime dependencies, after upgrading the base image's packages
 RUN apt-get update \
+  && apt-get upgrade -y \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
     locales \
