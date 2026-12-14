@@ -77,8 +77,9 @@ LABEL org.opencontainers.image.source="https://github.com/Youmoni/dockers"
 # Copy only the JVM from builder
 COPY --from=downloader /opt/graalvm /opt/graalvm
 
-# Install minimal runtime dependencies
+# Install minimal runtime dependencies, after upgrading the base image's packages
 RUN apt-get update \
+  && apt-get upgrade -y \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
     locales \
