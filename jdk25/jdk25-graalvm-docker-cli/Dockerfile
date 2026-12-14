@@ -3,7 +3,7 @@ ARG BASE_VERSION=3.1.0
 FROM youmoni/jdk25-graalvm:${BASE_VERSION}-shell
 LABEL maintainer="https://www.youmoni.com"
 ARG BASE_DEBIAN_DISTRO="trixie"
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
 		curl \
 		ca-certificates \
 	&& rm -rf /var/lib/apt/lists/*
