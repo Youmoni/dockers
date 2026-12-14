@@ -8,3 +8,7 @@ updates:
     directory: /jdk25/jdk25-graalvm-shell
     schedule:
       interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

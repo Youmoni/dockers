@@ -1,0 +1,79 @@
+name: JDK 25 images
+
+# Builds the three JDK 25 images and fails on a HIGH or CRITICAL finding that has a fix. Publishing stays
+# manual (PUSH=1 ./build.sh, see the README). The weekly run also fails when a newer GraalVM CE release
+# exists than the one pinned here, so a stale GraalVM shows up as a red run.
+on:
+  pull_request:
+    paths:
+      - jdk25/**
+      - build.sh
+      - .github/workflows/jdk25-images.yml
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.2
+
+      - name: Fail when a newer GraalVM CE release exists
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pinned=$(grep -m1 '^ARG GRAALVM_VERSION=' jdk25/jdk25-graalvm-shell/Dockerfile | cut -d= -f2)
+          latest=$(gh api 'repos/graalvm/graalvm-ce-builds/releases?per_page=30' \
+            --jq '[.[] | select(.tag_name | startswith("graal-"))][0].tag_name | sub("^graal-"; "")')
+          [ -n "$pinned" ] && [ -n "$latest" ]
+          echo "pinned GraalVM CE $pinned, latest $latest"
+          if [ "$pinned" != "$latest" ]; then
+            echo "::error::GraalVM CE $latest is out; bump the version, release tag, archive version and both checksums in the three jdk25 Dockerfiles"
+            exit 1
+          fi
+
+      - name: Build the images
+        run: |
+          set -euo pipefail
+          docker build -t youmoni/jdk25-graalvm:ci-shell jdk25/jdk25-graalvm-shell
+          docker build -t youmoni/jdk25-graalvm:ci jdk25/jdk25-graalvm
+          docker build -t youmoni/jdk25-graalvm-docker-cli:ci --build-arg BASE_VERSION=ci jdk25/jdk25-graalvm-docker-cli
+
+      - name: Check the images run
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint sh youmoni/jdk25-graalvm:ci-shell -c 'java -version'
+          docker run --rm youmoni/jdk25-graalvm:ci -version
+          docker run --rm --entrypoint sh youmoni/jdk25-graalvm-docker-cli:ci -c 'docker --version && java -version'
+
+      - name: Scan the shell image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: youmoni/jdk25-graalvm:ci-shell
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Scan the distroless image
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: youmoni/jdk25-graalvm:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Scan the docker-cli image
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: youmoni/jdk25-graalvm-docker-cli:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
