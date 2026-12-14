@@ -9,7 +9,7 @@
 # Global, so the final stage's labels see it too
 ARG GRAALVM_VERSION=25.6.5.1
 
-FROM debian:trixie-slim AS downloader
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS downloader
 
 ARG GRAALVM_RELEASE_TAG=graal-25.6.5.1
 ARG GRAALVM_ARCHIVE_VERSION=25i6-25.0.5.1
@@ -71,7 +71,7 @@ RUN cd /opt/graalvm \
   && find . -name "*.debuginfo" -delete
 
 # Build minimal runtime deps layer
-FROM debian:trixie-slim AS runtime-deps
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime-deps
 
 ARG TARGETARCH
 
@@ -90,7 +90,7 @@ RUN mkdir -p /staging/lib && \
     esac
 
 # Use Google's distroless base - no shell, no package manager
-FROM gcr.io/distroless/base-debian13:nonroot
+FROM gcr.io/distroless/base-debian13:nonroot@sha256:90ec1ffea069bc956aefca8e868eaf22db7126950e25fc63913c07a5c518ec75
 
 LABEL maintainer="https://www.youmoni.com"
 LABEL description="Distroless GraalVM image with no shell - maximum security"
