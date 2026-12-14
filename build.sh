@@ -9,7 +9,8 @@ version=$(git describe --tags --abbrev=0 --always)
 version=${version#v}
 builder=${BUILDER:-multiarch}
 push=""
-[ "$PUSH" = "1" ] && push="--push"
+fresh=""
+[ "$PUSH" = "1" ] && push="--push" && fresh="--pull --no-cache" # a release re-runs apt-get upgrade on a fresh base
 
 jdk25() { # <tag> <directory> [build args...]
   tag=$1
@@ -18,7 +19,7 @@ jdk25() { # <tag> <directory> [build args...]
   echo "--------------------------------------------------------------------"
   echo "Building youmoni/$tag from $dir"
   docker buildx build --builder "$builder" --platform linux/amd64,linux/arm64 \
-    -t "youmoni/$tag" $push "$@" "$dir" || exit 1
+    -t "youmoni/$tag" $push $fresh "$@" "$dir" || exit 1
 }
 
 jdk25 "jdk25-graalvm:$version-shell" jdk25/jdk25-graalvm-shell
